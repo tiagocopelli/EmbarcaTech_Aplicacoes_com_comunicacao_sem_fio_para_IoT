@@ -8,9 +8,8 @@
 #include "lwip/ip_addr.h"
 
 // ==== CONFIGURAÇÕES ====
-#define WIFI_SSID "copelli4" //Nome da rede
-#define WIFI_PASSWORD "copelli4" //Senha da rede
-#define NOTEBOOK_IP "192.168.0.228" // IP do notebook
+#include "wifi_local.h"
+
 #define UDP_PORT 8081
 
 // ==== LEDS ====
@@ -123,7 +122,7 @@ int main() {
     }
 
     while (true) {
-        
+
         bool joystick = !gpio_get(JOY_SW);
         // Leitura do joystick
         uint16_t x = read_adc(1);

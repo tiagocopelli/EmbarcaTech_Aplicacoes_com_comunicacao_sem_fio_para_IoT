@@ -1,9 +1,11 @@
 import asyncio
+import os
 import websockets
 import json
 from datetime import datetime
 
 # --- CONFIGURAÇÕES ---
+HOST = os.environ.get("IOT_HOST", "127.0.0.1")
 PORTA_TCP = 8082
 PORTA_WEBSOCKET = 8083
 ARQUIVO_LOG = "log_servidor.txt"
@@ -26,7 +28,7 @@ async def broadcast_para_web(mensagem):
         # Executa todas as tarefas de envio em paralelo
         await asyncio.gather(*tasks, return_exceptions=True)
 
-async def manipulador_websocket(websocket, path):
+async def manipulador_websocket(websocket, path=None):
     CLIENTES_WEB_CONECTADOS.add(websocket)
     log(f"Novo cliente web conectado. Total: {len(CLIENTES_WEB_CONECTADOS)}")
     try:
@@ -61,7 +63,7 @@ async def manipulador_tcp(reader, writer):
                 dados_dict['VRX'] = int(dados_dict['VRX'])
                 dados_dict['VRY'] = int(dados_dict['VRY'])
                 await broadcast_para_web(json.dumps(dados_dict))
-            except (ValueError, IndexError) as e:
+            except (ValueError, IndexError, KeyError) as e:
                 log(f"!! Erro ao analisar a mensagem: '{mensagem}', erro: {e}")
 
     except Exception as e:
@@ -74,9 +76,9 @@ async def manipulador_tcp(reader, writer):
 async def main():
     log("Iniciando servidores...")
     servidor_tcp = await asyncio.start_server(
-        manipulador_tcp, '0.0.0.0', PORTA_TCP)
+        manipulador_tcp, HOST, PORTA_TCP)
     servidor_websocket = await websockets.serve(
-        manipulador_websocket, "0.0.0.0", PORTA_WEBSOCKET)
+        manipulador_websocket, HOST, PORTA_WEBSOCKET)
     log(f"Servidor TCP rodando na porta {PORTA_TCP}")
     log(f"Servidor WebSocket rodando na porta {PORTA_WEBSOCKET}")
     await asyncio.gather(

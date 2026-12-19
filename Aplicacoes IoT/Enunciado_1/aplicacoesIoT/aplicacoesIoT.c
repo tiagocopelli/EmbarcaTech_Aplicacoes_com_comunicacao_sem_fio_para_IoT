@@ -7,8 +7,7 @@
 #include "lwip/tcp.h"        // Para a pilha TCP/IP LwIP (funções do servidor TCP)
 
 // --- Configurações Globais do Projeto ---
-#define WIFI_SSID "copelli4"                // nome da sua rede Wi-Fi
-#define WIFI_PASS "copelli4"                // senha da rede Wi-Fi
+#include "wifi_local.h"
 #define PINO_LED_ERRO 11                    // Pino GPIO para o LED de indicação de erro
 #define PINO_LED_OK 12                      // Pino GPIO para o LED de indicação de status OK
 #define PORTA_TCP 8081                      // Porta TCP onde o servidor web escutará por conexões
@@ -115,7 +114,7 @@ bool ler_dht11(leitura_dht11_t *resultado) {
     int i;
 
     // Inicializa a struct de resultado
-    resultado->checksum_correto = false; 
+    resultado->checksum_correto = false;
     resultado->temperatura = 0.0f; // Valor padrão em caso de falha
     resultado->umidade = 0.0f;     // Valor padrão em caso de falha
 
@@ -141,23 +140,23 @@ bool ler_dht11(leitura_dht11_t *resultado) {
         // A duração do pulso alto subsequente determina se o bit é 0 ou 1
         uint32_t duracao_alto = aguardar_mudanca_nivel_gpio(PINO_DHT11, true, 100);
         if (duracao_alto >= ERRO_TIMEOUT_ESPERA_NIVEL_ALVO) return false;
-        
+
         dados_sensor[i / 8] <<= 1; // Desloca o byte para a esquerda para abrir espaço para o novo bit
         if (duracao_alto > 45) {   // Se o pulso alto for maior que ~45µs, considera-se bit 1 (valor empírico, pode precisar de ajuste)
             dados_sensor[i / 8] |= 1;
         }
     }
-    
+
     // Fase 4: Verificação do Checksum
     // O checksum é a soma dos 4 primeiros bytes, comparada com o 5º byte.
     uint8_t checksum_calculado = (dados_sensor[0] + dados_sensor[1] + dados_sensor[2] + dados_sensor[3]) & 0xFF;
     if (checksum_calculado != dados_sensor[4]) {
         return false; // Checksum falhou
     }
-    
+
     // Fase 5: Armazena os dados na struct de resultado
     // Para o DHT11, data[1] e data[3] (partes decimais) são geralmente 0.
-    resultado->umidade = (float)dados_sensor[0]; 
+    resultado->umidade = (float)dados_sensor[0];
     resultado->temperatura = (float)dados_sensor[2];
     resultado->checksum_correto = true; // Leitura bem-sucedida
     return true;
@@ -178,7 +177,7 @@ static void fechar_conexao_cliente(struct tcp_pcb *pcb_a_fechar) {
         tcp_recv(pcb_a_fechar, NULL);
         tcp_err(pcb_a_fechar, NULL);
         tcp_poll(pcb_a_fechar, NULL, 0);
-        
+
         // Tenta fechar a conexão
         if (tcp_close(pcb_a_fechar) != ERR_OK) {
             tcp_abort(pcb_a_fechar); // Se o fechamento normal falhar, aborta a conexão
@@ -192,7 +191,7 @@ static void fechar_conexao_cliente(struct tcp_pcb *pcb_a_fechar) {
 
 /**
  * Callback chamado pela pilha LwIP quando ocorre um erro na conexão TCP.
- * arg Argumento definido pelo usuário 
+ * arg Argumento definido pelo usuário
  * Código do erro LwIP.
  */
 static void server_err_cb(void *arg, err_t err) {
@@ -236,7 +235,7 @@ static err_t server_recv_cb(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err
     // Se p é NULL, o cliente fechou a conexão remotamente
     if (!p) {
         fechar_conexao_cliente(tpcb);
-        return ERR_OK; 
+        return ERR_OK;
     }
 
     // Informa à pilha LwIP que os dados do pbuf foram processados
@@ -246,17 +245,17 @@ static err_t server_recv_cb(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err
     if (p->tot_len >= 3 && strncmp((char *)p->payload, "GET", 3) == 0) {
         // Lê o estado atual do botão
         bool botao_esta_pressionado = !gpio_get(PINO_BOTAO); // Pull-up: pressionado = nível baixo (0)
-        
+
         // Lê os dados atuais do sensor DHT11
         leitura_dht11_t leitura_dht_corrente;
         bool leitura_dht_foi_ok = ler_dht11(&leitura_dht_corrente);
 
         // Prepara strings para os valores e classes CSS dinâmicas
-        char str_valor_botao[15]; char str_classe_botao[30]; 
+        char str_valor_botao[15]; char str_classe_botao[30];
         sprintf(str_valor_botao, botao_esta_pressionado ? "PRESSIONADO" : "SOLTO");
         sprintf(str_classe_botao, botao_esta_pressionado ? "value-pressed" : "value-ok");
 
-        char str_status_dht[30]; char str_classe_dht[30]; 
+        char str_status_dht[30]; char str_classe_dht[30];
         sprintf(str_status_dht, leitura_dht_foi_ok ? "OK" : "Falha na leitura");
         sprintf(str_classe_dht, leitura_dht_foi_ok ? "value-ok" : "value-fail");
 
@@ -267,7 +266,7 @@ static err_t server_recv_cb(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err
                  PINO_DHT11, str_classe_dht, str_status_dht,
                  leitura_dht_foi_ok ? leitura_dht_corrente.temperatura : -99.0f, // Usa -99 se falha
                  leitura_dht_foi_ok ? leitura_dht_corrente.umidade : -99.0f);   // Usa -99 se falha
-        
+
         // Verifica se o buffer do corpo HTML foi suficiente
         if (tamanho_necessario_corpo >= sizeof(corpo_html_dinamico)) {
              // AVISO: HTML BODY TRUNCADO! O buffer é pequeno demais.
@@ -291,16 +290,16 @@ static err_t server_recv_cb(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err
             if (erro_ao_escrever == ERR_OK) {
                 tcp_output(tpcb); // Tenta enviar os dados imediatamente
                 tcp_sent(tpcb, server_sent_cb); // Define callback para quando o envio for confirmado
-            } else { 
+            } else {
                 pisca_led(PINO_LED_ERRO, 4, 100); // Erro ao tentar escrever para o socket TCP
-                fechar_conexao_cliente(tpcb); 
+                fechar_conexao_cliente(tpcb);
             }
-        } else { 
+        } else {
             pisca_led(PINO_LED_ERRO, 5, 100); // Erro ao formatar a resposta HTTP completa ou buffer pequeno
-            fechar_conexao_cliente(tpcb); 
+            fechar_conexao_cliente(tpcb);
         }
     } else { // Se a requisição não for um GET
-        fechar_conexao_cliente(tpcb); 
+        fechar_conexao_cliente(tpcb);
     }
     pbuf_free(p); // Libera o buffer da requisição recebida
     return ERR_OK;
@@ -316,14 +315,14 @@ static err_t server_recv_cb(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err
  */
 static err_t server_accept_cb(void *arg, struct tcp_pcb *novo_pcb_cliente, err_t err) {
     // Verifica se houve erro ao aceitar ou se o novo PCB é nulo
-    if (err != ERR_OK || novo_pcb_cliente == NULL) { 
+    if (err != ERR_OK || novo_pcb_cliente == NULL) {
         if (novo_pcb_cliente) fechar_conexao_cliente(novo_pcb_cliente); // Fecha o novo PCB se ele foi criado
         return ERR_VAL; // Retorna erro de valor inválido
     }
 
     // Este servidor simples lida com apenas um cliente por vez.
     // Se já houver um cliente conectado (g_pcb_cliente não é NULL), recusa a nova conexão.
-    if (g_pcb_cliente != NULL) { 
+    if (g_pcb_cliente != NULL) {
         fechar_conexao_cliente(novo_pcb_cliente); // Fecha a nova conexão
         return ERR_ABRT; // Indica ao LwIP para abortar esta conexão
     }
@@ -347,9 +346,9 @@ static err_t server_accept_cb(void *arg, struct tcp_pcb *novo_pcb_cliente, err_t
 bool init_servidor_tcp(void) {
     // Cria um novo PCB (Protocol Control Block) para escutar por conexões TCP
     g_pcb_escuta = tcp_new_ip_type(IPADDR_TYPE_ANY); // IPADDR_TYPE_ANY para escutar em qualquer interface de rede
-    if (!g_pcb_escuta) { 
+    if (!g_pcb_escuta) {
         pisca_led(PINO_LED_ERRO, 5, 200); // 5 piscadas = erro ao criar PCB
-        return false; 
+        return false;
     }
 
     // Associa (bind) o PCB a qualquer endereço IP local e à porta TCP definida
@@ -365,7 +364,7 @@ bool init_servidor_tcp(void) {
     struct tcp_pcb *pcb_temporario_escuta = tcp_listen_with_backlog(g_pcb_escuta, 1);
     if (!pcb_temporario_escuta) { // Se tcp_listen falhar, o PCB original é liberado por LwIP
         if (g_pcb_escuta) fechar_conexao_cliente(g_pcb_escuta); // Segurança extra
-        g_pcb_escuta = NULL; 
+        g_pcb_escuta = NULL;
         pisca_led(PINO_LED_ERRO, 7, 200); // 7 piscadas = erro ao escutar
         return false;
     }
@@ -385,10 +384,10 @@ int main() {
     gpio_init(PINO_LED_OK);   gpio_set_dir(PINO_LED_OK, GPIO_OUT);
 
     // Inicializa o pino GPIO para o botão
-    gpio_init(PINO_BOTAO); 
+    gpio_init(PINO_BOTAO);
     gpio_set_dir(PINO_BOTAO, GPIO_IN); // Configura como entrada
     gpio_pull_up(PINO_BOTAO);          // Habilita resistor de pull-up interno
-    
+
     // Inicializa o pino GPIO para o sensor DHT11
     gpio_init(PINO_DHT11); // A direção (entrada/saída) será gerenciada pela função ler_dht11()
 
@@ -398,7 +397,7 @@ int main() {
         while (true) pisca_led(PINO_LED_ERRO, 1, 500); // Pisca LED de erro continuamente
     }
     cyw43_arch_enable_sta_mode(); // Habilita o modo "Station" (para conectar a um roteador Wi-Fi)
-    
+
     // Tenta conectar à rede Wi-Fi especificada
     if (cyw43_arch_wifi_connect_timeout_ms(WIFI_SSID, WIFI_PASS, CYW43_AUTH_WPA2_AES_PSK, TIMEOUT_CONEXAO_WIFI_MS)) {
         // Erro: não conseguiu conectar ao Wi-Fi
@@ -413,7 +412,7 @@ int main() {
         // A função init_servidor_tcp() já terá acionado o LED de erro com um padrão específico.
         while(true) { // Mantém o Pico funcionando para que o LED de erro continue piscando
             cyw43_arch_poll(); // Continua processando eventos de rede
-            sleep_ms(100); 
+            sleep_ms(100);
         }
     }
 

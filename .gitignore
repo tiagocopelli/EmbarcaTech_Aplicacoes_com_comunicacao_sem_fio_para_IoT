@@ -1,0 +1,7 @@
+**/wifi_local.h
+**/build/
+**/build-local/
+*.uf2
+__pycache__/
+.venv/
+log_servidor.txt
