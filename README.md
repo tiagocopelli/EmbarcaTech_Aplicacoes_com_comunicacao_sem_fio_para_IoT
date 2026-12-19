@@ -10,18 +10,6 @@ Três práticas da capacitação EmbarcaTech com Raspberry Pi Pico W, firmware e
 | [2 · Rosa dos ventos](Aplicacoes%20IoT/Enunciado_2/RosaDosVentos/rosaDosVentos/) | Pico W → Python por UDP na porta 8081 | 100 ms entre envios |
 | [3 · Painel web](Aplicacoes%20IoT/Enunciado_3/) | Pico W → Python por TCP 8082 → navegador por WebSocket 8083 | 2 s entre amostras |
 
-## Teste sem placa
-
-Com Python 3.12, abra um terminal na raiz do repositório e execute os comandos abaixo. O teste inicia serviços temporários na interface local e simula o envio da Pico W.
-
-```bash
-cd "Aplicacoes IoT/Enunciado_3"
-python -m pip install websockets==16.0
-python teste_ponte.py
-```
-
-O resultado esperado é `Teste TCP → WebSocket aprovado.` O teste verifica a saudação da placa, envia uma linha incompleta e confere se o próximo pacote chega ao cliente WebSocket com os campos e tipos esperados.
-
 ## Preparação da placa
 
 | Sinal | Prática 1 | Prática 2 | Prática 3 |
@@ -95,7 +83,4 @@ VRX=3072 VRY=2048 BTN=1 A=0 B=1 TEMP=24.5 UMI=60.0
 Os três botões usam 1 para pressionado e 0 para solto. O [servidor](Aplicacoes%20IoT/Enunciado_3/servidor.py) converte os eixos em inteiros e mantém os outros campos como texto. Se o DHT11 falhar, o firmware reutiliza os valores anteriores. Uma leitura repetida pode indicar falha de aquisição.
 
 ## Documentação e autoria
-
-O relatório registra a atividade original. A edição pública preserva o texto das 67 páginas, com dados de rede ocultados e imagens omitidas. Para compilar e executar a versão atual, siga este README.
-
 [Tiago Lauriano Copelli](https://github.com/tiagocopelli) · EmbarcaTech
